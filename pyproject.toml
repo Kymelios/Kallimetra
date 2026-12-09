@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "Kallimetra"
+version = "1.0.0"
+requires-python = "~=3.14.0"
+authors = [{ name = "Andrii Martynov" }]
+
+dependencies = [
+    "PySide6==6.12.0",
+]
+
+[dependency-groups]
+dev = [
+    "pyinstaller",
+    "pytest",
+]
+
+# Ubuntu/Debian OS libraries required for Qt's xcb backend
+[tool.kallimetra.linux-system-deps]
+apt = [
+    "libxcb-cursor0",
+    "libxcb-xinerama0",
+    "libxcb-icccm4",
+    "libxcb-image0",
+    "libxcb-keysyms1",
+    "libxcb-randr0",
+    "libxcb-render-util0",
+    "libxcb-shape0",
+    "libxcb-xkb1",
+    "libxkbcommon-x11-0",
+]
