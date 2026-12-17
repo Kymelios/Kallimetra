@@ -1,11 +1,10 @@
 from abc import ABC, abstractmethod
 from PySide6 import QtCore, QtGui
 from src.persistence.settings_manager import SettingsManager
-from typing import TYPE_CHECKING
 
-# This check used due to circular import error with DrawPad class (temporary solution)
-if TYPE_CHECKING: 
-    from src.measure.draw_pad import DrawPad
+# Both classes method paint uses a blue color for pen
+# For now it can stay here, but later should be moved to styles file with other colors
+LIGHT_BLUE_COLOR = QtGui.QColor(0, 120, 215)
 
 class SelectionTool(ABC):
     @property
@@ -23,17 +22,13 @@ class SelectionTool(ABC):
         pass
 
     @abstractmethod
-    def get_result(self, pad: "DrawPad") -> dict | None:
+    def get_result(self, width: int, height: int, dpr: float) -> dict | None:
         """Return dict of data when Enter is pressed, or None if nothing is selected."""
         pass
 
     @abstractmethod
-    def paint(self, pad: "DrawPad", painter: QtGui.QPainter) -> None:
+    def paint(self, painter: QtGui.QPainter, width: int, height: int, dpr: float, draw_label) -> None:
         pass
-
-# Both classes method paint uses a blue color for pen
-# For now it can stay here, but later should be moved to styles file with other colors
-LIGHT_BLUE_COLOR = QtGui.QColor(0, 120, 215)
 
 class BoxSelectionTool(SelectionTool):
     def __init__(self):
@@ -52,7 +47,7 @@ class BoxSelectionTool(SelectionTool):
     def on_move(self, pos: QtCore.QPoint) -> None:
         self.current_point = pos
 
-    def get_result(self, pad: "DrawPad") -> dict | None:
+    def get_result(self, width: int, height: int, dpr: float) -> dict | None:
         if self.start_point is None or self.current_point is None:
             return None
 
@@ -62,8 +57,7 @@ class BoxSelectionTool(SelectionTool):
         rect = QtCore.QRect(QtCore.QPoint(x1, y1), QtCore.QPoint(x2, y2))
         center = rect.center()
 
-        dpr = pad.devicePixelRatioF()
-        screen_height = round(pad.height() * dpr)
+        screen_height = round(height * dpr)
         screen_origin = self.settings_manager.get_screen_origin
 
         left_val, top_val = convert_to_screen_origin(rect.left(), rect.top(), screen_height, dpr, screen_origin)
@@ -81,8 +75,8 @@ class BoxSelectionTool(SelectionTool):
             "height": abs(bottom_val - top_val) + 1,
         }
 
-    def paint(self, pad: "DrawPad", painter: QtGui.QPainter) -> None:
-        metrics = self.get_result(pad)
+    def paint(self, painter: QtGui.QPainter, width: int, height: int, dpr: float, draw_label) -> None:
+        metrics = self.get_result(width, height, dpr)
         if metrics is None:
             return
 
@@ -106,9 +100,9 @@ class BoxSelectionTool(SelectionTool):
             QtGui.QPen(QtGui.QColor("red"), 1, QtCore.Qt.PenStyle.DashLine)
         )
         painter.drawLine(mid_top, QtCore.QPoint(mid_top.x(), 0))
-        painter.drawLine(mid_bottom, QtCore.QPoint(mid_bottom.x(), pad.height()))
+        painter.drawLine(mid_bottom, QtCore.QPoint(mid_bottom.x(), height))
         painter.drawLine(mid_left, QtCore.QPoint(0, mid_left.y()))
-        painter.drawLine(mid_right, QtCore.QPoint(pad.width(), mid_right.y()))
+        painter.drawLine(mid_right, QtCore.QPoint(width, mid_right.y()))
 
         painter.setPen(blue_pen)
         painter.setBrush(QtGui.QColor("white"))
@@ -119,10 +113,10 @@ class BoxSelectionTool(SelectionTool):
         painter.setPen(QtGui.QColor("white"))
         painter.setFont(QtGui.QFont("Arial", 10, QtGui.QFont.Weight.Bold))
 
-        pad._draw_label(painter, str(metrics["top"]), mid_top, "top")
-        pad._draw_label(painter, str(metrics["bottom"]), mid_bottom, "bottom")
-        pad._draw_label(painter, str(metrics["left"]), mid_left, "left")
-        pad._draw_label(painter, str(metrics["right"]), mid_right, "right")
+        draw_label(painter, str(metrics["top"]), mid_top, "top")
+        draw_label(painter, str(metrics["bottom"]), mid_bottom, "bottom")
+        draw_label(painter, str(metrics["left"]), mid_left, "left")
+        draw_label(painter, str(metrics["right"]), mid_right, "right")
 
 class PointSelectionTool(SelectionTool):
     def __init__(self):
@@ -139,13 +133,13 @@ class PointSelectionTool(SelectionTool):
     def on_move(self, pos: QtCore.QPoint) -> None:
         self.start_point = pos
 
-    def get_result(self, pad: "DrawPad") -> dict | None:
+    def get_result(self, width: int, height: int, dpr: float) -> dict | None:
         if self.start_point is None:
             return None
-        dpr = pad.devicePixelRatioF()
+       
         screen_origin = self.settings_manager.get_screen_origin
 
-        screen_height = round(pad.height() * dpr)
+        screen_height = round(height * dpr)
         center_x, center_y = convert_to_screen_origin(self.start_point.x(), self.start_point.y(), screen_height, dpr, screen_origin)
 
         return {
@@ -153,8 +147,8 @@ class PointSelectionTool(SelectionTool):
             "center_y": center_y,
         }
 
-    def paint(self, pad: "DrawPad", painter: QtGui.QPainter) -> None:
-        point_metrics = self.get_result(pad)
+    def paint(self, painter: QtGui.QPainter, width: int, height: int, dpr: float, draw_label) -> None:
+        point_metrics = self.get_result(width, height, dpr)
         if point_metrics is None:
             return
         
@@ -172,7 +166,7 @@ class PointSelectionTool(SelectionTool):
         painter.setFont(QtGui.QFont("Arial", 10, QtGui.QFont.Weight.Bold))
 
         selected_point_center = f"{point_metrics['center_x']}, {point_metrics['center_y']}"
-        pad._draw_label(painter, selected_point_center, point_pos, "top_right")
+        draw_label(painter, selected_point_center, point_pos, "top_right")
 
 def convert_to_screen_origin(
         point_x: int, point_y: int, screen_height: int, dpr: float, screen_origin: str
