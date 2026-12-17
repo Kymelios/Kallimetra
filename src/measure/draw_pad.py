@@ -47,7 +47,9 @@ class DrawPad(QtWidgets.QWidget):
         if event.key() == Qt.Key.Key_Escape:
             self.close()
         elif event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
-            selection_data = self.tool.get_result(self)
+            selection_data = self.tool.get_result(
+                self.width(), self.height(), self.devicePixelRatioF()
+            )
             if selection_data is not None:
                 add_selected_data_to_json(self.data, self.tool.type_name, selection_data)
             self.close()
@@ -62,7 +64,7 @@ class DrawPad(QtWidgets.QWidget):
         painter.fillRect(self.rect(), QtGui.QColor(0, 0, 0, 100))
 
         # This delegates all shape and label drawing to whichever tool is active
-        self.tool.paint(self, painter)
+        self.tool.paint(painter, self.width(), self.height(), self.devicePixelRatioF(), self._draw_label)
 
     def _draw_label(
             self,
