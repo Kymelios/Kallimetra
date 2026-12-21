@@ -10,7 +10,7 @@ class SelectionTool(ABC):
     @property
     @abstractmethod
     def type_name(self) -> str:
-        """Type getter of selected tool 'Rect' or 'Point' for add_selected_data_to_json() in json_dumper.py."""
+        """Type getter of selected tool 'Rect', 'Point' etc. for add_data() in data_manager.py."""
         pass
 
     @abstractmethod
@@ -58,7 +58,7 @@ class BoxSelectionTool(SelectionTool):
         center = rect.center()
 
         screen_height = round(height * dpr)
-        screen_origin = self.settings_manager.get_screen_origin
+        screen_origin = self.settings_manager.screen_origin
 
         left_val, top_val = convert_to_screen_origin(rect.left(), rect.top(), screen_height, dpr, screen_origin)
         right_val, bottom_val = convert_to_screen_origin(rect.right(), rect.bottom(), screen_height, dpr, screen_origin)
@@ -137,7 +137,7 @@ class PointSelectionTool(SelectionTool):
         if self.start_point is None:
             return None
        
-        screen_origin = self.settings_manager.get_screen_origin
+        screen_origin = self.settings_manager.screen_origin
 
         screen_height = round(height * dpr)
         center_x, center_y = convert_to_screen_origin(self.start_point.x(), self.start_point.y(), screen_height, dpr, screen_origin)

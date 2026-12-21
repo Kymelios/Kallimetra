@@ -1,26 +1,24 @@
 import sys
 from PySide6 import QtCore, QtGui, QtWidgets
 from PySide6.QtCore import Qt
-from src.persistence.json_dumper import add_selected_data_to_json
 from src.measure.draw_tools import SelectionTool
 
 class DrawPad(QtWidgets.QWidget):
     closed = QtCore.Signal()
+    selection_confirmed = QtCore.Signal(str, object)
 
-    def __init__(self, tool: SelectionTool, data: dict):
+    def __init__(self, tool: SelectionTool):
         super().__init__()
         self.tool = tool
-        self.data = data
 
         window_flags = (
             Qt.WindowType.FramelessWindowHint
             | Qt.WindowType.WindowStaysOnTopHint
         )
 
-        if sys.platform.startswith("linux"):
+        if sys.platform == "linux":
             window_flags |= Qt.WindowType.Popup
-
-        if sys.platform == "win32":
+        elif sys.platform == "win32":
             window_flags |= Qt.WindowType.Tool
 
         self.setWindowFlags(window_flags)
@@ -51,7 +49,7 @@ class DrawPad(QtWidgets.QWidget):
                 self.width(), self.height(), self.devicePixelRatioF()
             )
             if selection_data is not None:
-                add_selected_data_to_json(self.data, self.tool.type_name, selection_data)
+                self.selection_confirmed.emit(self.tool.type_name, selection_data)
             self.close()
 
     def closeEvent(self, event: QtGui.QCloseEvent):

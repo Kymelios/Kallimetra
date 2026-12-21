@@ -18,6 +18,14 @@ dev = [
     "pytest",
 ]
 
+[tool.setuptools.packages.find]
+where = ["."]
+include = ["src*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+
 # Ubuntu/Debian OS libraries required for Qt's xcb backend
 [tool.kallimetra.linux-system-deps]
 apt = [
