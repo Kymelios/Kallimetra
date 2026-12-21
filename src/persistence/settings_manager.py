@@ -26,11 +26,11 @@ class SettingsManager:
         self._load_json_settings()
 
     @property
-    def get_screen_origin(self):
+    def screen_origin(self) -> str:
         return self._config_data["screen_origin"]
 
     @property
-    def get_output_file_path(self):
+    def output_file_path(self) -> str:
         return self._config_data["output_file_path"]
 
     def _load_json_settings(self) -> None:

@@ -3,15 +3,18 @@ from PySide6.QtCore import QSize
 from PySide6.QtGui import QIcon, QCloseEvent
 from src.measure.draw_pad import DrawPad
 from src.measure.draw_tools import BoxSelectionTool, PointSelectionTool, SelectionTool
+from src.persistence.data_manager import DataManager
+from src.persistence.settings_manager import SettingsManager
 from src.ui.settings_window import SettingsWindow
 from pathlib import Path
 
 ICONS_DIR = Path(__file__).resolve().parent.parent / "icons"
 
 class Palette(QWidget):
-    def __init__(self):
+    def __init__(self, settings: SettingsManager, data_manager: DataManager):
         super().__init__()
-        self.data = {}
+        self._settings = settings
+        self._data_manager = data_manager
 
         self.setWindowTitle("Kallimetra")
         self.setFixedHeight(80)
@@ -53,20 +56,21 @@ class Palette(QWidget):
         horizontal_layout.addLayout(vertical_layout)
         self.setLayout(horizontal_layout)
 
-    def open_draw_pad(self, tool: SelectionTool):
+    def open_draw_pad(self, tool: SelectionTool) -> None:
         self.setWindowOpacity(0)
 
-        self.pad = DrawPad(tool=tool, data=self.data)
+        self.pad = DrawPad(tool=tool)
+        self.pad.selection_confirmed.connect(self._data_manager.add_data)
         self.pad.closed.connect(self.show)
         self.pad.closed.connect(self._on_draw_pad_close)
         self.pad.showFullScreen()
 
-    def _on_draw_pad_close(self):
+    def _on_draw_pad_close(self) -> None:
         self.pad = None
         self.setWindowOpacity(1)
 
-    def open_settings_window(self):
-        self.settings_win = SettingsWindow()
+    def open_settings_window(self) -> None:
+        self.settings_win = SettingsWindow(self._settings)
         self.settings_win.show()
 
     def closeEvent(self, event: QCloseEvent) -> None:

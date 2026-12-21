@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (
 from src.persistence.settings_manager import SettingsManager
 
 class SettingsWindow(QWidget):
-    def __init__(self):
+    def __init__(self, settings_manager: SettingsManager):
         super().__init__()
         self.setWindowTitle("Settings")
         self.setMinimumWidth(320)
@@ -20,7 +20,7 @@ class SettingsWindow(QWidget):
         self.setMaximumHeight(250)
         self.setMaximumWidth(400)
 
-        self.settings_manager = SettingsManager()
+        self.settings_manager = settings_manager
 
         main_layout = QVBoxLayout(self)
 
@@ -38,7 +38,7 @@ class SettingsWindow(QWidget):
             "bottomLeft (1,1)",
         ])
 
-        self.output_path_edit = QLineEdit(self.settings_manager.get_output_file_path)
+        self.output_path_edit = QLineEdit(self.settings_manager.output_file_path)
         self.btn_browse = QPushButton("...")
         self.btn_browse.setFixedSize(30, 26)
         self.btn_browse.setToolTip("Choose output JSON file")
@@ -78,8 +78,8 @@ class SettingsWindow(QWidget):
     def _get_saved_state(self) -> dict:
         """Values currently stored in settings.json"""
         return {
-            "screen_origin": self.settings_manager.get_screen_origin,
-            "output_file_path": self.settings_manager.get_output_file_path
+            "screen_origin": self.settings_manager.screen_origin,
+            "output_file_path": self.settings_manager.output_file_path
         }
 
     def _get_ui_state(self) -> dict:
@@ -104,7 +104,7 @@ class SettingsWindow(QWidget):
         self._check_for_changes()
 
     def _browse_output_folder(self) -> None:
-            default_path = self.settings_manager.get_output_file_path
+            default_path = self.settings_manager.output_file_path
             folder_path = QFileDialog.getExistingDirectory(
                 parent=self,
                 caption="Select Output Folder",

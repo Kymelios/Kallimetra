@@ -232,6 +232,17 @@ uv run python -m src.main
 > The `config/` and `saved_coords/` directories are generated automatically when you start a selection or open the settings menu, 
 > so they are excluded from the repository.
 
+## Running Tests
+
+Currently, tests are run manually using a CLI command from the root directory:
+
+```bash
+pytest
+
+# In verbose mode:
+pytest -v
+```
+
 ## License
 
 GNU GPLv3
