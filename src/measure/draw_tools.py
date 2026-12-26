@@ -18,11 +18,15 @@ class SelectionTool(ABC):
         pass
 
     @abstractmethod
+    def on_cancel(self) -> None:
+        pass
+
+    @abstractmethod
     def on_move(self, pos: QtCore.QPoint) -> None:
         pass
 
     @abstractmethod
-    def get_result(self, width: int, height: int, dpr: float) -> dict | None:
+    def get_results(self, width: int, height: int, dpr: float) -> dict | None:
         """Return dict of data when Enter is pressed, or None if nothing is selected."""
         pass
 
@@ -32,8 +36,8 @@ class SelectionTool(ABC):
 
 class BoxSelectionTool(SelectionTool):
     def __init__(self):
+        self.rects: list[QtCore.QRect] = []
         self.start_point: QtCore.QPoint | None = None
-        self.current_point: QtCore.QPoint | None = None
         self.settings_manager = SettingsManager()
 
     @property
@@ -42,85 +46,91 @@ class BoxSelectionTool(SelectionTool):
 
     def on_press(self, pos: QtCore.QPoint) -> None:
         self.start_point = pos
-        self.current_point = pos
+        self.rects.append(self._create_rect(pos, pos))     
+
+    def on_cancel(self) -> None:
+        self.start_point = None
+        if self.rects:
+            self.rects.pop()
 
     def on_move(self, pos: QtCore.QPoint) -> None:
-        self.current_point = pos
+        if self.rects:
+            self.rects[-1] = self._create_rect(self.start_point, pos) 
 
-    def get_result(self, width: int, height: int, dpr: float) -> dict | None:
-        if self.start_point is None or self.current_point is None:
-            return None
+    def _create_rect(self, start: QtCore.QPoint, end: QtCore.QPoint) -> QtCore.QRect:
+        x1, x2 = sorted((start.x(), end.x()))
+        y1, y2 = sorted((start.y(), end.y()))
+        return QtCore.QRect(QtCore.QPoint(x1, y1), QtCore.QPoint(x2, y2))
 
-        # This ensures that top-left and bottom-right corners are ordered regardless of drag direction
-        x1, x2 = sorted((self.start_point.x(), self.current_point.x()))
-        y1, y2 = sorted((self.start_point.y(), self.current_point.y()))
-        rect = QtCore.QRect(QtCore.QPoint(x1, y1), QtCore.QPoint(x2, y2))
-        center = rect.center()
-
-        screen_height = round(height * dpr)
+    def get_results(self, width: int, height: int, dpr: float) -> list | None:
+        results = []
         screen_origin = self.settings_manager.screen_origin
 
-        left_val, top_val = convert_to_screen_origin(rect.left(), rect.top(), screen_height, dpr, screen_origin)
-        right_val, bottom_val = convert_to_screen_origin(rect.right(), rect.bottom(), screen_height, dpr, screen_origin)
-        center_x, center_y = convert_to_screen_origin(center.x(), center.y(), screen_height, dpr, screen_origin)
+        for rect in self.rects:
+            center = rect.center()
 
-        return {
-            "left": left_val,
-            "top": top_val,
-            "right": right_val,
-            "bottom": bottom_val,
-            "center_x": center_x,
-            "center_y": center_y,
-            "width": abs(right_val - left_val) + 1,
-            "height": abs(bottom_val - top_val) + 1,
-        }
+            left_val, top_val = convert_to_screen_origin(rect.left(), rect.top(), height, dpr, screen_origin)
+            right_val, bottom_val = convert_to_screen_origin(rect.right(), rect.bottom(), height, dpr, screen_origin)
+            center_x, center_y = convert_to_screen_origin(center.x(), center.y(), height, dpr, screen_origin)
+
+            results.append({
+                "left": left_val,
+                "top": top_val,
+                "right": right_val,
+                "bottom": bottom_val,
+                "center_x": center_x,
+                "center_y": center_y,
+                "width": abs(right_val - left_val) + 1,
+                "height": abs(bottom_val - top_val) + 1,
+            })
+
+        return results
 
     def paint(self, painter: QtGui.QPainter, width: int, height: int, dpr: float, draw_label) -> None:
-        metrics = self.get_result(width, height, dpr)
-        if metrics is None:
-            return
-
-        x1, x2 = sorted((self.start_point.x(), self.current_point.x()))
-        y1, y2 = sorted((self.start_point.y(), self.current_point.y()))
-        rect = QtCore.QRect(QtCore.QPoint(x1, y1), QtCore.QPoint(x2, y2))
-        center = rect.center()
-
-        mid_left = QtCore.QPoint(rect.left(), center.y())
-        mid_right = QtCore.QPoint(rect.right(), center.y())
-        mid_top = QtCore.QPoint(center.x(), rect.top())
-        mid_bottom = QtCore.QPoint(center.x(), rect.bottom())
-
-        # Selection Rect
         blue_pen = QtGui.QPen(LIGHT_BLUE_COLOR, 2)
-        painter.setPen(blue_pen)
-        painter.setBrush(QtGui.QColor(0, 120, 215, 80))
-        painter.drawRect(rect)
+        screen_origin = self.settings_manager.screen_origin
 
-        painter.setPen(
-            QtGui.QPen(QtGui.QColor("red"), 1, QtCore.Qt.PenStyle.DashLine)
-        )
-        painter.drawLine(mid_top, QtCore.QPoint(mid_top.x(), 0))
-        painter.drawLine(mid_bottom, QtCore.QPoint(mid_bottom.x(), height))
-        painter.drawLine(mid_left, QtCore.QPoint(0, mid_left.y()))
-        painter.drawLine(mid_right, QtCore.QPoint(width, mid_right.y()))
+        for rect in self.rects:    
+            center = rect.center()
 
-        painter.setPen(blue_pen)
-        painter.setBrush(QtGui.QColor("white"))
-        for point in (mid_left, mid_right, mid_top, mid_bottom):
-            painter.drawEllipse(point, 4, 4)
+            left_val, top_val = convert_to_screen_origin(rect.left(), rect.top(), height, dpr, screen_origin)
+            right_val, bottom_val = convert_to_screen_origin(rect.right(), rect.bottom(), height, dpr, screen_origin)
 
-        # Clamped physical coordinate labels on all 4 sides
-        painter.setPen(QtGui.QColor("white"))
-        painter.setFont(QtGui.QFont("Arial", 10, QtGui.QFont.Weight.Bold))
+            mid_left = QtCore.QPoint(rect.left(), center.y())
+            mid_right = QtCore.QPoint(rect.right(), center.y())
+            mid_top = QtCore.QPoint(center.x(), rect.top())
+            mid_bottom = QtCore.QPoint(center.x(), rect.bottom())
 
-        draw_label(painter, str(metrics["top"]), mid_top, "top")
-        draw_label(painter, str(metrics["bottom"]), mid_bottom, "bottom")
-        draw_label(painter, str(metrics["left"]), mid_left, "left")
-        draw_label(painter, str(metrics["right"]), mid_right, "right")
+            painter.setPen(blue_pen)
+            painter.setBrush(QtGui.QColor(0, 120, 215, 80))
+            painter.drawRect(rect)
 
+            painter.setPen(
+                QtGui.QPen(QtGui.QColor("red"), 1, QtCore.Qt.PenStyle.DashLine)
+            )
+            painter.drawLine(mid_top, QtCore.QPoint(mid_top.x(), 0))
+            painter.drawLine(mid_bottom, QtCore.QPoint(mid_bottom.x(), height))
+            painter.drawLine(mid_left, QtCore.QPoint(0, mid_left.y()))
+            painter.drawLine(mid_right, QtCore.QPoint(width, mid_right.y()))
+
+            painter.setPen(blue_pen)
+            painter.setBrush(QtGui.QColor("white"))
+            for point in (mid_left, mid_right, mid_top, mid_bottom):
+                painter.drawEllipse(point, 4, 4)
+
+            painter.setPen(QtGui.QColor("white"))
+            painter.setFont(QtGui.QFont("Arial", 10, QtGui.QFont.Weight.Bold))
+
+            # Clamped physical coordinate labels on all 4 sides
+            draw_label(painter, str(top_val), mid_top, "top")
+            draw_label(painter, str(bottom_val), mid_bottom, "bottom")
+            draw_label(painter, str(left_val), mid_left, "left")
+            draw_label(painter, str(right_val), mid_right, "right") 
+
+            
 class PointSelectionTool(SelectionTool):
     def __init__(self):
-        self.start_point: QtCore.QPoint | None = None
+        self.points: list[QtCore.QPoint] = []
         self.settings_manager = SettingsManager()
 
     @property
@@ -128,53 +138,55 @@ class PointSelectionTool(SelectionTool):
         return "Point"
 
     def on_press(self, pos: QtCore.QPoint) -> None:
-        self.start_point = pos
+        self.points.append(pos)
+
+    def on_cancel(self) -> None:
+        if self.points:
+            self.points.pop()
 
     def on_move(self, pos: QtCore.QPoint) -> None:
-        self.start_point = pos
+        if self.points:
+            self.points[-1] = pos  
 
-    def get_result(self, width: int, height: int, dpr: float) -> dict | None:
-        if self.start_point is None:
-            return None
-       
+    def get_results(self, width: int, height: int, dpr: float) -> list | None:
+        results = []
         screen_origin = self.settings_manager.screen_origin
 
-        screen_height = round(height * dpr)
-        center_x, center_y = convert_to_screen_origin(self.start_point.x(), self.start_point.y(), screen_height, dpr, screen_origin)
+        for point in self.points:
+            center_x, center_y = convert_to_screen_origin(
+                point.x(), point.y(), height, dpr, screen_origin
+            )
+            results.append({
+                "center_x": center_x,
+                "center_y": center_y,
+            })
 
-        return {
-            "center_x": center_x,
-            "center_y": center_y,
-        }
+        return results
 
-    def paint(self, painter: QtGui.QPainter, width: int, height: int, dpr: float, draw_label) -> None:
-        point_metrics = self.get_result(width, height, dpr)
-        if point_metrics is None:
-            return
-        
-        if self.start_point is None:
-            return
+    def paint(self, painter: QtGui.QPainter, width: int, height: int, dpr: float, draw_label):
+        screen_origin = self.settings_manager.screen_origin
 
-        point_pos = QtCore.QPoint(self.start_point.x(), self.start_point.y())
+        for point in self.points:
+            center_x, center_y = convert_to_screen_origin(
+                point.x(), point.y(), height, dpr, screen_origin
+            )
 
-        blue_pen = QtGui.QPen(LIGHT_BLUE_COLOR, 2)
-        painter.setPen(blue_pen)
-        painter.setBrush(QtGui.QColor(0, 120, 215, 80))
-        painter.drawEllipse(point_pos, 8, 8)
+            painter.setPen(QtGui.QPen(LIGHT_BLUE_COLOR, 2))
+            painter.setBrush(QtGui.QColor(0, 120, 215, 80))
+            painter.drawEllipse(point, 8, 8)
+            painter.setPen(QtGui.QColor("white"))
+            painter.setFont(QtGui.QFont("Arial", 10, QtGui.QFont.Weight.Bold))
 
-        painter.setPen(QtGui.QColor("white"))
-        painter.setFont(QtGui.QFont("Arial", 10, QtGui.QFont.Weight.Bold))
-
-        selected_point_center = f"{point_metrics['center_x']}, {point_metrics['center_y']}"
-        draw_label(painter, selected_point_center, point_pos, "top_right")
+            draw_label(painter, f"{center_x}, {center_y}", point, "top_right")
 
 def convert_to_screen_origin(
-        point_x: int, point_y: int, screen_height: int, dpr: float, screen_origin: str
+        point_x: int, point_y: int, height: int, dpr: float, screen_origin: str
     ) -> tuple[int, int]:
         """Outside function to convert Qt coordinates to physical pixels according to configured screen origin from settings."""
         
         raw_point_x = round(point_x * dpr)
         raw_point_y = round(point_y * dpr)
+        screen_height = round(height * dpr)
 
         # If we start with bottomLeft we should invert the height
         if screen_origin.startswith("bottomLeft"):
