@@ -45,8 +45,10 @@ Currently, there are two options you can change:
 ### Examples
 
 1. Select a measurement tool from the main palette window.
-2. Click or hold and drag on the screen overlay to capture your measurement.
-3. Available Keys:
+2. Mouse Keys:
+   * **`Left Mouse Button`:** Click or hold and drag on the screen overlay to capture your measurement.
+   * **`Right Mouse Button`:** Click to undo last captured measurement.
+3. Keyboard Keys:
    * **`Enter`:** Confirm and save the measurement to `coords.json`.
    * **`Esc`:** Cancel and close the overlay without saving.
 
@@ -127,6 +129,17 @@ Release: 26.04
   </picture>
 </p>
 <br>
+
+Example of using the **Rectangle Selection** with multiple selection.
+
+<br>
+<p align="center">
+  <picture>
+    <img alt="Rectangle Selection Example (Ubuntu Linux)" src="docs\win_11_rect_multiple_selection.png" width="900">
+  </picture>
+</p>
+<br>
+
 
 ## Prerequisites
 

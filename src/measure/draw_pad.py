@@ -34,6 +34,9 @@ class DrawPad(QtWidgets.QWidget):
         if event.button() == Qt.MouseButton.LeftButton:
             self.tool.on_press(event.position().toPoint())
             self.update()
+        elif event.button() == Qt.MouseButton.RightButton:
+            self.tool.on_cancel()
+            self.update()
 
     def mouseMoveEvent(self, event: QtGui.QMouseEvent):
         if event.buttons() & Qt.MouseButton.LeftButton:
@@ -45,11 +48,8 @@ class DrawPad(QtWidgets.QWidget):
         if event.key() == Qt.Key.Key_Escape:
             self.close()
         elif event.key() in (Qt.Key.Key_Return, Qt.Key.Key_Enter):
-            selection_data = self.tool.get_result(
-                self.width(), self.height(), self.devicePixelRatioF()
-            )
-            if selection_data is not None:
-                self.selection_confirmed.emit(self.tool.type_name, selection_data)
+            for data in self.tool.get_results(self.width(), self.height(), self.devicePixelRatioF()):
+                self.selection_confirmed.emit(self.tool.type_name, data)
             self.close()
 
     def closeEvent(self, event: QtGui.QCloseEvent):
