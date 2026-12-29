@@ -36,6 +36,10 @@ class SettingsWindow(QWidget):
             "topLeft (1,1)",
             "bottomLeft (0,0)",
             "bottomLeft (1,1)",
+            "topRight (0,0)",
+            "topRight (1,1)",
+            "bottomRight (0,0)",
+            "bottomRight (1,1)"
         ])
 
         self.output_path_edit = QLineEdit(self.settings_manager.output_file_path)
