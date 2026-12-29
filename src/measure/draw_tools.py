@@ -69,9 +69,9 @@ class BoxSelectionTool(SelectionTool):
         for rect in self.rects:
             center = rect.center()
 
-            left_val, top_val = convert_to_screen_origin(rect.left(), rect.top(), height, dpr, screen_origin)
-            right_val, bottom_val = convert_to_screen_origin(rect.right(), rect.bottom(), height, dpr, screen_origin)
-            center_x, center_y = convert_to_screen_origin(center.x(), center.y(), height, dpr, screen_origin)
+            left_val, top_val = convert_to_screen_origin(rect.left(), rect.top(), width, height, dpr, screen_origin)
+            right_val, bottom_val = convert_to_screen_origin(rect.right(), rect.bottom(), width, height, dpr, screen_origin)
+            center_x, center_y = convert_to_screen_origin(center.x(), center.y(), width, height, dpr, screen_origin)
 
             results.append({
                 "left": left_val,
@@ -93,8 +93,8 @@ class BoxSelectionTool(SelectionTool):
         for rect in self.rects:    
             center = rect.center()
 
-            left_val, top_val = convert_to_screen_origin(rect.left(), rect.top(), height, dpr, screen_origin)
-            right_val, bottom_val = convert_to_screen_origin(rect.right(), rect.bottom(), height, dpr, screen_origin)
+            left_val, top_val = convert_to_screen_origin(rect.left(), rect.top(), width, height, dpr, screen_origin)
+            right_val, bottom_val = convert_to_screen_origin(rect.right(), rect.bottom(), width, height, dpr, screen_origin)
 
             mid_left = QtCore.QPoint(rect.left(), center.y())
             mid_right = QtCore.QPoint(rect.right(), center.y())
@@ -154,7 +154,7 @@ class PointSelectionTool(SelectionTool):
 
         for point in self.points:
             center_x, center_y = convert_to_screen_origin(
-                point.x(), point.y(), height, dpr, screen_origin
+                point.x(), point.y(), width, height, dpr, screen_origin
             )
             results.append({
                 "center_x": center_x,
@@ -168,7 +168,7 @@ class PointSelectionTool(SelectionTool):
 
         for point in self.points:
             center_x, center_y = convert_to_screen_origin(
-                point.x(), point.y(), height, dpr, screen_origin
+                point.x(), point.y(), width, height, dpr, screen_origin
             )
 
             painter.setPen(QtGui.QPen(LIGHT_BLUE_COLOR, 2))
@@ -180,19 +180,25 @@ class PointSelectionTool(SelectionTool):
             draw_label(painter, f"{center_x}, {center_y}", point, "top_right")
 
 def convert_to_screen_origin(
-        point_x: int, point_y: int, height: int, dpr: float, screen_origin: str
+        point_x: int, point_y: int, width: int, height: int, dpr: float, screen_origin: str
     ) -> tuple[int, int]:
         """Outside function to convert Qt coordinates to physical pixels according to configured screen origin from settings."""
         
         raw_point_x = round(point_x * dpr)
         raw_point_y = round(point_y * dpr)
         screen_height = round(height * dpr)
+        screen_width = round(width * dpr)
 
-        # If we start with bottomLeft we should invert the height
+        # Based on screen origin property, invert measurement values
         if screen_origin.startswith("bottomLeft"):
             raw_point_y = screen_height - 1 - raw_point_y
+        elif screen_origin.startswith("bottomRight"):
+            raw_point_y = screen_height - 1 - raw_point_y
+            raw_point_x = screen_width - 1 - raw_point_x
+        elif screen_origin.startswith("topRight"):
+            raw_point_x = screen_width - 1 - raw_point_x
 
-        # This needs to be improved (adds 1 pixel when a start poing is (1,1))
+        # This needs to be improved (adds 1 pixel when a screen origin is selected with offset (1,1))
         if "(1,1)" in screen_origin:
             screen_origin_offset = 1
         else:
